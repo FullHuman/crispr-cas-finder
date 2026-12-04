@@ -1,0 +1,3 @@
+# HMMER models are compiled into the binary and into tests byte for byte:
+# keep them with Unix line endings on every checkout.
+*.hmm text eol=lf

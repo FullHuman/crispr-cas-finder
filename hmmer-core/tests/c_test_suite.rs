@@ -184,6 +184,45 @@ fn test_gmx_testpattern() {
 }
 
 // ===================================================================
+// p7_gmx.c :: utest_GrowTo()
+// ===================================================================
+
+#[test]
+fn test_gmx_resize() {
+    let mut gx = ScoreMatrix::new(20, 20).expect("ScoreMatrix::new failed");
+
+    gx.resize(40, 20).unwrap();
+    assert_eq!(gx.num_nodes, 40);
+    assert_eq!(gx.sequence_length, 20);
+
+    gx.resize(40, 40).unwrap();
+    assert_eq!(gx.sequence_length, 40);
+
+    gx.resize(80, 80).unwrap();
+    assert_eq!(gx.num_nodes, 80);
+    assert_eq!(gx.sequence_length, 80);
+
+    // After several growths every cell is still its own.
+    gx.resize(100, 100).unwrap();
+    let m = 100;
+    let l = 100;
+    let mut n: u64 = 0;
+    for i in 0..=l {
+        for k in 0..=m {
+            gx.set_match_score(i, k, n as f32);
+            n += 1;
+        }
+    }
+    let mut n2: u64 = 0;
+    for i in 0..=l {
+        for k in 0..=m {
+            assert_eq!(gx.match_score(i, k) as u64, n2);
+            n2 += 1;
+        }
+    }
+}
+
+// ===================================================================
 // p7_gmx.c :: utest_Compare()
 // ===================================================================
 

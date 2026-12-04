@@ -194,7 +194,7 @@ impl DomainWorkspace {
                                 false,
                             );
                             // An envelope whose decoding fails gives no
-                            // domain.
+                            // domain; `rescore_isolated_domain` logs why.
                             if let Some((mut dom, _)) = domain {
                                 // The sampled paths have set the null2
                                 // scores of the whole region already.
@@ -487,15 +487,18 @@ fn rescore_isolated_domain(
 
     let forward_score = forward_filter::forward_filter(dsq_sub, domain_length, om);
 
-    crate::hmmer_core::dynamic_programming::odds_decode::decode_odds_space(
+    let decoded = crate::hmmer_core::dynamic_programming::odds_decode::decode_odds_space(
         dsq_sub,
         profile,
         odds,
         forward_score,
         &mut buf.posterior_matrix,
         None,
-    )
-    .ok()?;
+    );
+    if let Err(error) = decoded {
+        log::warn!("no domain for the envelope {i}..{j}: posterior decoding failed: {error}");
+        return None;
+    }
 
     finish_domain_scoring(
         profile,
@@ -526,8 +529,17 @@ fn finish_domain_scoring(
         .then(|| crate::hmmer_core::null2::null2_by_expectation(profile, posterior_matrix));
 
     // Optimal accuracy alignment + traceback
-    let oa = oa_decoder.decode(profile, posterior_matrix).ok()?;
-    let trace_domain = oa.trace.compute_domains().into_iter().next()?;
+    let oa = match oa_decoder.decode(profile, posterior_matrix) {
+        Ok(oa) => oa,
+        Err(error) => {
+            log::warn!("no domain for the envelope {i}..{j}: its alignment failed: {error}");
+            return None;
+        }
+    };
+    let Some(trace_domain) = oa.trace.compute_domains().into_iter().next() else {
+        log::warn!("no domain for the envelope {i}..{j}: its alignment holds no match state");
+        return None;
+    };
 
     // Create domain (domain_correction set by caller)
     let mut dom = Domain {
