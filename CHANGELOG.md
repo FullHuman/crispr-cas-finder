@@ -70,7 +70,11 @@
     the residue counts. `DomainResult` loses `num_expected` and its two
     failure counters, `DomainWorkspace` its `trace` and `length`,
     `SearchTrace` its `sequence_length`, `Hmm` its `character_annotation`
-    and `offset`.
+    and `offset`, `HmmFile` its `filename`, `Trace` its
+    `has_posterior_probs`, `model_length` and `sequence_length`, and
+    `OptimizedProfile` its `ev_params` and `mode`: the search reads the
+    calibration from the `Profile`. `PipelineStats` also loses `num_models`
+    and `num_nodes`, and is no longer comparable with `==`.
   - Methods and items nothing called: on `Hmm` (`zero`, `scale`,
     `scale_exponential`, `renormalize`, `copy_parameters`, `compare`,
     `set_name`, `set_accession`, `set_description`, `append_comlog`,
@@ -91,7 +95,12 @@
     enums `Strands` and `Cutoff`, the trace states `Bogus` and `Missing`, the
     HMM flag constants, four `HmmerError` variants nothing returned
     (`Incompatible`, `Corrupt`, `Syntax`, `NoResult`), the `internal_err!`
-    macro, and the test helpers `hmm_sample_enumerable`,
+    macro, `DigitalSequence::residue`, `DomainWorkspace::reuse`,
+    `TraceStateType::idx`, the constants only the removed code used
+    (`NUM_CUTOFFS`, `NUM_OFFSETS`, `CUTOFF_UNSET`, `NUM_TRACE_STATE_TYPES`,
+    `HMM_NUM_MATCH_TRANSITIONS`, `HMM_NUM_DELETE_TRANSITIONS`,
+    `HMM_NUM_INSERT_TRANSITIONS`, the three `DEFAULT_…_BIAS_WINDOW` and all
+    of `constants::results`), and the test helpers `hmm_sample_enumerable`,
     `hmm_set_composition` and `vec_f_compare`.
   - Shortcuts: the re-exports `hmmer_core::rayon`, `hmmer_core::HmmerError`,
     `hmmer_io::HmmerError`, `hmmer_core::pipeline_search` and the types
@@ -99,6 +108,11 @@
     (`hmmer_core::errors::HmmerError`, `hmmer_core::pipeline::search::…`).
   - The `hmmer-serde` feature, which nothing enabled, and the dependency on
     `bitflags`.
+- An envelope whose posterior decoding or alignment fails gives no domain, as
+  before, and the search now says so in a warning with the positions of the
+  envelope, shown with `RUST_LOG=warn`. The two counters that recorded it
+  were among the fields nothing read. No such failure occurs on the 72
+  genomes.
 
 ## [0.2.0] - 2026-11-14
 

@@ -1,4 +1,5 @@
 //! Quick test: search one HMM profile against predicted proteins to debug 0-hits issue.
+use crispr_cas_finder_core::casfinder::{MAX_DOMAIN_INCLUSION_EVALUE, MIN_PROFILE_COVERAGE};
 use crispr_cas_finder_core::hmmer_core::{
     alphabet::Alphabet,
     background::BackgroundModel,
@@ -87,7 +88,10 @@ fn main() {
 
     let mut total_hits = 0;
     let mut total_domains = 0;
+    let mut total_included = 0;
     let mut passing_coverage = 0;
+    // The E-value of a domain is its P-value times the number of targets.
+    let database_size = targets.len().max(1) as f64;
     let mut filter_counts: std::collections::HashMap<String, usize> =
         std::collections::HashMap::new();
 
@@ -138,15 +142,22 @@ fn main() {
                             domain.domain_bias,
                         );
                     }
+                    // What the Cas search keeps: a domain under the inclusion
+                    // E-value that covers enough of the profile.
+                    let i_evalue = domain.log_pvalue.exp() * database_size;
+                    if !i_evalue.is_finite() || i_evalue > MAX_DOMAIN_INCLUSION_EVALUE {
+                        continue;
+                    }
+                    total_included += 1;
                     let prof_cov =
                         (domain.hmm_to - domain.hmm_from + 1) as f64 / hmm.num_nodes as f64;
-                    if prof_cov >= 0.4 {
+                    if prof_cov >= MIN_PROFILE_COVERAGE {
                         passing_coverage += 1;
                         println!(
-                            "  HIT: {} score={:.1} pvalue={:.2e} prof_cov={:.3} hmm={}-{} aln={}-{}",
+                            "  HIT: {} score={:.1} i_evalue={:.2e} prof_cov={:.3} hmm={}-{} aln={}-{}",
                             hit.name,
                             domain.bitscore,
-                            domain.log_pvalue.exp(),
+                            i_evalue,
                             prof_cov,
                             domain.hmm_from,
                             domain.hmm_to,
@@ -169,7 +180,10 @@ fn main() {
     println!("\nSummary:");
     println!("  Sequences with any hit: {}", total_hits);
     println!("  Total domains: {}", total_domains);
-    println!("  Passing coverage (>=0.4): {}", passing_coverage);
+    println!(
+        "  Domains under the inclusion E-value ({MAX_DOMAIN_INCLUSION_EVALUE}): {total_included}"
+    );
+    println!("  Of those, covering the profile (>={MIN_PROFILE_COVERAGE}): {passing_coverage}");
     println!("  Filter reasons:");
     for (reason, count) in &filter_counts {
         println!("    {:?}: {}", reason, count);
